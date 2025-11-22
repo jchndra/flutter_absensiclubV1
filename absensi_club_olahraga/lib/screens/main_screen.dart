@@ -1,4 +1,3 @@
-// lib/screens/main_screen.dart
 import 'package:flutter/material.dart';
 import 'beranda_screen.dart';
 import 'dashboard_screen.dart';

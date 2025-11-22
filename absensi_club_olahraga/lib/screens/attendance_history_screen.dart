@@ -1,12 +1,9 @@
-// lib/screens/attendance_history_screen.dart
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/attendance_record.dart';
 import '../services/attendance_service.dart';
-// <<< Import baru untuk fitur edit (akan digunakan di fungsi baru)
 import '../services/member_service.dart';
 import '../models/member.dart';
-// >>>
 
 class AttendanceHistoryScreen extends StatefulWidget {
   const AttendanceHistoryScreen({super.key});

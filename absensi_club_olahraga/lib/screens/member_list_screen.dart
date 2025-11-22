@@ -1,4 +1,3 @@
-// lib/screens/member_list_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // <<< WAJIB DIIMPORT
 import '../models/member.dart';
@@ -14,10 +13,7 @@ class MemberListScreen extends ConsumerStatefulWidget {
 
 // 2. Ganti State menjadi ConsumerState
 class MemberListScreenState extends ConsumerState<MemberListScreen> {
-  // Hapus: final MemberService _memberService = MemberService();
-  // Hapus: late Future<List<Member>> _membersFuture;
-  // Hapus: void _loadMembers() tidak lagi diperlukan
-
+  
   List<Member> _allMembers = [];
   List<Member> _filteredMembers = [];
   final TextEditingController _searchController = TextEditingController();
