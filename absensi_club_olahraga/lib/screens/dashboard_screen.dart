@@ -35,8 +35,13 @@ class DashboardScreen extends StatelessWidget {
             routeName: '/history',
             color: Colors.orangeAccent.shade700,
           ),
-          // --- PERUBAHAN ADA DI SINI ---
-          // Mengganti 'onTap' dengan 'routeName' agar tombol berfungsi
+          _buildDashboardItem(
+            context,
+            icon: Icons.bar_chart_rounded,
+            label: 'Laporan Kehadiran',
+            routeName: '/report',
+            color: Colors.pinkAccent.shade400,
+          ),
           _buildDashboardItem(
             context,
             icon: Icons.settings_applications_rounded,

@@ -12,7 +12,7 @@ class MemberService {
   final List<Member> _defaultMembers = [
     Member(id: 'M001', name: 'Chandra'),
     Member(id: 'M002', name: 'Daffa'),
-    Member(id: 'M003', name: 'Fakhri'),
+    Member(id: 'M003', name: 'Arpan'),
     Member(id: 'M004', name: 'Irfan'),
     Member(id: 'M005', name: 'Cavin'),
   ];

@@ -31,8 +31,12 @@ dependencies:
   flutter:
     sdk: flutter
   # ... dependensi lain yang sudah ada seperti cupertino_icons
+  fl_chart: ^0.68.0 # Versi terbaru
+  geolocator: ^12.0.0 # Versi terbaru
+  geocoding: ^2.2.1 #tampilan gps di riwayat absensi
   shared_preferences: ^2.2.3 # Anda bisa gunakan versi terbaru
   intl: ^0.18.1 # Pastikan intl juga versi terbaru jika perlu
+  flutter_riverpod: ^2.5.1 # Versi terbaru
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

@@ -16,6 +16,8 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   final AttendanceService _attendanceService = AttendanceService();
   late Future<List<AttendanceRecord>> _historyFuture;
 
+  // Variabel _refreshKey tidak lagi digunakan, kode menjadi lebih bersih
+
   @override
   void initState() {
     super.initState();
@@ -29,7 +31,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     });
   }
 
-  // Fungsi untuk menampilkan dialog konfirmasi hapus
+  // Fungsi untuk menampilkan dialog konfirmasi hapus (tidak diubah)
   void _showDeleteConfirmationDialog(AttendanceRecord record) {
     showDialog(
       context: context,
@@ -48,20 +50,15 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
               style: TextButton.styleFrom(foregroundColor: Colors.red),
               child: const Text("Hapus"),
               onPressed: () async {
-                // Amankan context sebelum proses async
                 final navigator = Navigator.of(context);
                 final messenger = ScaffoldMessenger.of(context);
 
-                // Panggil service untuk hapus data
                 await _attendanceService.deleteAttendanceRecord(record.date);
 
-                // Tutup dialog
                 navigator.pop();
-
-                // Muat ulang halaman untuk refresh data
+                // Memuat ulang data setelah penghapusan
                 _loadHistory();
 
-                // Tampilkan notifikasi
                 messenger.showSnackBar(
                   const SnackBar(
                     content: Text('Riwayat berhasil dihapus.'),
@@ -118,6 +115,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
               ).format(record.date);
               final presentCount = record.presentMemberIds.length;
 
+              final hasLocation =
+                  record.latitude != null && record.longitude != null;
+
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: ExpansionTile(
@@ -131,32 +131,121 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     dateString,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text("$presentCount Anggota Hadir"),
-                  // Ini adalah widget panah yang bisa diklik untuk melihat detail
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text("$presentCount Anggota Hadir"),
+                      if (hasLocation)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.location_on,
+                                size: 14,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                "Lokasi tercatat. Klik untuk detail.",
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                   trailing: IconButton(
                     icon: Icon(Icons.delete_outline, color: Colors.red[700]),
                     tooltip: "Hapus Riwayat Ini",
                     onPressed: () {
-                      // Panggil dialog konfirmasi saat tombol ditekan
                       _showDeleteConfirmationDialog(record);
                     },
                   ),
-                  children:
-                      record.presentMembersDetails?.map((member) {
-                        return ListTile(
-                          contentPadding: const EdgeInsets.only(
-                            left: 32,
-                            right: 16,
-                          ),
-                          title: Text(member.name),
-                          subtitle: Text("ID: ${member.id}"),
-                        );
-                      }).toList() ??
-                      [
-                        const ListTile(
-                          title: Text("Tidak ada detail anggota."),
+                  children: [
+                    // --- WIDGET BARU: Menampilkan Alamat Absensi ---
+                    if (hasLocation)
+                      FutureBuilder<String>(
+                        // Menggunakan kunci statis yang bergantung pada tanggal
+                        key: ValueKey(
+                          'location-${record.date.toIso8601String()}',
                         ),
-                      ],
+                        future: _attendanceService.getAddressFromCoordinates(
+                          record.latitude,
+                          record.longitude,
+                        ),
+                        builder: (context, addressSnapshot) {
+                          if (addressSnapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const ListTile(
+                              contentPadding: EdgeInsets.only(
+                                left: 32,
+                                right: 16,
+                              ),
+                              title: Text("Lokasi Absensi:"),
+                              subtitle: LinearProgressIndicator(),
+                            );
+                          }
+
+                          final address =
+                              addressSnapshot.data ??
+                              "Tidak ada alamat yang dapat dimuat.";
+
+                          // Cek jika terjadi error (pesan gagal dari service, yang sekarang berisi koordinat mentah)
+                          bool isError =
+                              address.contains("Gagal") ||
+                              address.contains("teridentifikasi");
+
+                          return ListTile(
+                            contentPadding: const EdgeInsets.only(
+                              left: 32,
+                              right: 16,
+                            ),
+                            title: const Text(
+                              "Lokasi Absensi:",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            subtitle: Text(
+                              address,
+                              style: TextStyle(
+                                // Warnai merah jika error/menampilkan koordinat mentah
+                                color:
+                                    isError
+                                        ? Colors.red[700]
+                                        : Colors.grey[700],
+                                fontSize: 14,
+                              ),
+                            ),
+                            trailing: null,
+                          );
+                        },
+                      ),
+                    // ---------------------------------------------
+
+                    // Daftar anggota yang hadir
+                    ...(record.presentMembersDetails?.map((member) {
+                          return ListTile(
+                            contentPadding: const EdgeInsets.only(
+                              left: 32,
+                              right: 16,
+                            ),
+                            title: Text(member.name),
+                            subtitle: Text("ID: ${member.id}"),
+                          );
+                        }).toList() ??
+                        [
+                          const ListTile(
+                            title: Text("Tidak ada detail anggota."),
+                          ),
+                        ]),
+                  ],
                 ),
               );
             },

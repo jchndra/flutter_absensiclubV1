@@ -1,5 +1,7 @@
 // lib/main.dart
+import 'package:absensi_club_olahraga/screens/report_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:absensi_club_olahraga/screens/login_screen.dart';
 import 'package:absensi_club_olahraga/screens/main_screen.dart';
 import 'package:absensi_club_olahraga/screens/member_list_screen.dart';
@@ -15,7 +17,8 @@ final GlobalKey<MainScreenState> mainScreenKey = GlobalKey<MainScreenState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
-  runApp(const MyApp());
+  // Bungkus MyApp dengan ProviderScope
+  runApp(const ProviderScope(child: MyApp()));
 }
 
 class MyApp extends StatelessWidget {
@@ -95,6 +98,7 @@ class MyApp extends StatelessWidget {
         '/members': (context) => const MemberListScreen(),
         '/attendance': (context) => const AttendanceScreen(),
         '/history': (context) => const AttendanceHistoryScreen(),
+        '/report': (context) => const ReportScreen(),
         '/settings': (context) => const ClubSettingsScreen(),
       },
     );
