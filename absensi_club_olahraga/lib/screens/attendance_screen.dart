@@ -18,6 +18,9 @@ class AttendanceScreenState extends State<AttendanceScreen> {
   final AttendanceService _attendanceService = AttendanceService();
   late Future<List<Member>> _membersFuture;
 
+  // Mengubah nama variabel agar lebih jelas, ini mengecek untuk _selectedDate
+  late Future<bool> _isAttendanceTakenForSelectedDateFuture;
+
   List<Member> _membersForAttendance = [];
   final Map<String, bool> _attendanceStatus = {};
   DateTime _selectedDate = DateTime.now();
@@ -25,18 +28,46 @@ class AttendanceScreenState extends State<AttendanceScreen> {
   // Variabel untuk status lokasi
   Position? _currentPosition;
   bool _isGettingLocation = false;
+  // Variabel untuk status apakah absensi sudah diambil di tanggal yang sedang dipilih
+  bool _isAttendanceAlreadyTaken = false;
 
   @override
   void initState() {
     super.initState();
-    _loadMembers();
+    _loadData();
   }
 
-  void _loadMembers() {
+  void _loadData() {
     setState(() {
       _membersFuture = _memberService.getMembers();
+      // Panggil fungsi cek dengan nama baru
+      _isAttendanceTakenForSelectedDateFuture =
+          _checkIfAttendanceIsTakenForSelectedDate();
     });
   }
+
+  // <<< MODIFIKASI FUNGSI CEK >>>
+  // Fungsi ini mengecek apakah sudah ada absensi untuk tanggal yang sedang dipilih (_selectedDate)
+  Future<bool> _checkIfAttendanceIsTakenForSelectedDate() async {
+    final history = await _attendanceService.getAttendanceHistory();
+
+    // Bandingkan berdasarkan tanggal yang dipilih
+    final isTaken = history.any((record) {
+      return record.date.year == _selectedDate.year &&
+          record.date.month == _selectedDate.month &&
+          record.date.day == _selectedDate.day;
+    });
+
+    // Set state lokal untuk digunakan di widget builder
+    if (mounted) {
+      setState(() {
+        _isAttendanceAlreadyTaken = isTaken;
+      });
+    }
+
+    return isTaken;
+  }
+  // >>>
 
   void _initializeAttendanceStatus(List<Member> members) {
     _attendanceStatus.clear();
@@ -56,11 +87,14 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       setState(() {
         _selectedDate = picked;
         _initializeAttendanceStatus(_membersForAttendance);
+        // Panggil ulang cek absensi dan refresh FutureBuilder dengan nama baru
+        _isAttendanceTakenForSelectedDateFuture =
+            _checkIfAttendanceIsTakenForSelectedDate();
       });
     }
   }
 
-  // --- FUNGSI DIPERBAIKI: Menambahkan pemeriksaan 'mounted' ---
+  // FUNGSI _determinePosition (tetap)
   Future<Position?> _determinePosition() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -69,10 +103,7 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       _isGettingLocation = true;
     });
 
-    // Cek apakah layanan lokasi aktif
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
-
-    // Perbaikan: Cek mounted
     if (!mounted) return null;
 
     if (!serviceEnabled) {
@@ -82,7 +113,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
         ),
       );
 
-      // Perbaikan: Cek mounted
       if (!mounted) return null;
       setState(() {
         _isGettingLocation = false;
@@ -90,16 +120,11 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       return null;
     }
 
-    // Cek status izin lokasi
     permission = await Geolocator.checkPermission();
-
-    // Perbaikan: Cek mounted
     if (!mounted) return null;
 
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-
-      // Perbaikan: Cek mounted
       if (!mounted) return null;
 
       if (permission == LocationPermission.denied ||
@@ -111,8 +136,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
             ),
           ),
         );
-
-        // Perbaikan: Cek mounted
         if (!mounted) return null;
         setState(() {
           _isGettingLocation = false;
@@ -121,7 +144,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       }
     }
 
-    // Kasus deniedForever
     if (permission == LocationPermission.deniedForever) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -130,8 +152,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
       );
-
-      // Perbaikan: Cek mounted
       if (!mounted) return null;
       setState(() {
         _isGettingLocation = false;
@@ -139,14 +159,12 @@ class AttendanceScreenState extends State<AttendanceScreen> {
       return null;
     }
 
-    // Ambil posisi saat ini
     try {
       final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
         timeLimit: const Duration(seconds: 10),
       );
 
-      // Perbaikan: Cek mounted
       if (!mounted) return null;
       setState(() {
         _isGettingLocation = false;
@@ -158,7 +176,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text('Gagal mendapatkan lokasi: $e')));
 
-      // Perbaikan: Cek mounted
       if (!mounted) return null;
       setState(() {
         _isGettingLocation = false;
@@ -167,13 +184,12 @@ class AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  // --- LOGIKA _submitAttendance DIUBAH UNTUK GPS DAN MENGHINDARI ASYNC GAP ---
+  // FUNGSI _submitAttendance (tetap)
   void _submitAttendance() {
     final presentCount =
         _attendanceStatus.values.where((status) => status).length;
     final absentCount = _attendanceStatus.length - presentCount;
 
-    // Tampilkan dialog konfirmasi
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -194,7 +210,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
               Text("Total Tidak Hadir: $absentCount"),
               const SizedBox(height: 16),
               const Text("Yakin ingin menyimpan data absensi ini?"),
-              // Opsional: Tampilkan status GPS
               if (_currentPosition != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8.0),
@@ -216,19 +231,14 @@ class AttendanceScreenState extends State<AttendanceScreen> {
                 final navigator = Navigator.of(context);
                 final messenger = ScaffoldMessenger.of(context);
 
-                // 1. Dapatkan Lokasi sebelum menyimpan
                 final position = await _determinePosition();
-
-                // Perbaikan: Cek mounted
                 if (!mounted) return;
 
                 if (position == null) {
-                  // Jika gagal dapatkan lokasi, keluar dari proses simpan
-                  navigator.pop(); // Tutup dialog konfirmasi
+                  navigator.pop();
                   return;
                 }
 
-                // 2. Kumpulkan ID semua anggota yang hadir
                 final List<String> presentMemberIds = [];
                 _attendanceStatus.forEach((memberId, isPresent) {
                   if (isPresent) {
@@ -236,7 +246,6 @@ class AttendanceScreenState extends State<AttendanceScreen> {
                   }
                 });
 
-                // 3. Panggil service untuk menyimpan catatan absensi dengan GPS
                 await _attendanceService.saveAttendance(
                   _selectedDate,
                   presentMemberIds,
@@ -244,10 +253,8 @@ class AttendanceScreenState extends State<AttendanceScreen> {
                   longitude: position.longitude,
                 );
 
-                // Perbaikan: Cek mounted
                 if (!mounted) return;
 
-                // 4. Navigasi dan notifikasi
                 navigator.pop();
                 navigator.pop();
 
@@ -282,153 +289,226 @@ class AttendanceScreenState extends State<AttendanceScreen> {
         title: const Text('Pengambilan Absensi'),
         centerTitle: true,
       ),
-      body: FutureBuilder<List<Member>>(
-        future: _membersFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      // <<< MODIFIKASI: Menggunakan FutureBuilder untuk _isAttendanceTakenForSelectedDateFuture
+      body: FutureBuilder<bool>(
+        future: _isAttendanceTakenForSelectedDateFuture,
+        builder: (context, isTakenSnapshot) {
+          if (isTakenSnapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
-            return Center(child: Text("Terjadi error: ${snapshot.error}"));
-          }
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text("Belum ada anggota."));
-          }
 
-          _membersForAttendance = snapshot.data!;
-          if (_attendanceStatus.isEmpty) {
-            _initializeAttendanceStatus(_membersForAttendance);
-          }
+          // Setelah status pengambilan absensi diketahui, kita cek data anggota
+          return FutureBuilder<List<Member>>(
+            future: _membersFuture,
+            builder: (context, memberSnapshot) {
+              if (memberSnapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (memberSnapshot.hasError) {
+                return Center(
+                  child: Text("Terjadi error: ${memberSnapshot.error}"),
+                );
+              }
+              if (!memberSnapshot.hasData || memberSnapshot.data!.isEmpty) {
+                return const Center(child: Text("Belum ada anggota."));
+              }
 
-          return Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                color: Theme.of(context).primaryColor.withAlpha(25),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              _membersForAttendance = memberSnapshot.data!;
+              if (_attendanceStatus.isEmpty) {
+                _initializeAttendanceStatus(_membersForAttendance);
+              }
+
+              // Absensi sudah diambil di tanggal yang dipilih?
+              final isAlreadyTaken =
+                  isTakenSnapshot.data ?? _isAttendanceAlreadyTaken;
+
+              // --- UI PENCEGAHAN ABSENSI BERULANG UNTUK TANGGAL YANG SUDAH DI-ABSEN ---
+              // Kita blokir jika absensi sudah diambil untuk tanggal yang dipilih (terlepas dari apakah hari ini atau masa lalu)
+              if (isAlreadyTaken) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    // Hapus const dari Column karena ada TextStyle yang menggunakan Colors.grey[700]
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        Icon(
+                          Icons.do_not_disturb_on_rounded,
+                          size: 80,
+                          color: Colors.red[400],
+                        ),
+                        const SizedBox(height: 20),
                         Text(
-                          DateFormat(
-                            'EEEE, dd MMMM yyyy',
-                            'id_ID',
-                          ).format(_selectedDate),
+                          "Absensi untuk tanggal ${DateFormat('dd MMMM yyyy', 'id_ID').format(_selectedDate)} sudah dicatat.",
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
+                            color: Colors.red,
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        Text(
+                          "Anda tidak dapat mengambil absensi dua kali di tanggal yang sama. Jika ada perubahan atau anggota yang lupa dicatat, silakan edit melalui fitur Riwayat Absensi.",
+                          textAlign: TextAlign.center,
+                          // FIX: TextStyle tidak lagi const.
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                        const SizedBox(height: 30),
                         ElevatedButton.icon(
-                          icon: const Icon(Icons.calendar_today, size: 18),
-                          label: const Text('Ubah'),
-                          onPressed: () => _selectDate(context),
+                          icon: const Icon(Icons.history_rounded),
+                          label: const Text('Buka Riwayat Absensi'),
+                          onPressed: () {
+                            // Navigasi ke halaman Riwayat Absensi
+                            Navigator.pushNamed(context, '/history');
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Theme.of(context).primaryColor,
+                          ),
                         ),
                       ],
                     ),
-                    // Tampilkan status lokasi di bawah tanggal
-                    if (_isGettingLocation)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8.0),
-                        child: Row(
+                  ),
+                );
+              }
+              // --- AKHIR UI PENCEGAHAN ---
+
+              return Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16.0),
+                    // Jika kode mencapai sini, artinya absensi BELUM diambil untuk tanggal ini.
+                    color: Theme.of(context).primaryColor.withAlpha(25),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(
-                              width: 15,
-                              height: 15,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 8),
                             Text(
-                              "Memuat Lokasi (GPS)...",
-                              style: TextStyle(fontStyle: FontStyle.italic),
+                              DateFormat(
+                                'EEEE, dd MMMM yyyy',
+                                'id_ID',
+                              ).format(_selectedDate),
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.calendar_today, size: 18),
+                              label: const Text('Ubah'),
+                              onPressed: () => _selectDate(context),
                             ),
                           ],
                         ),
-                      )
-                    else if (_currentPosition != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Text(
-                          "Lokasi Absensi Siap: Lat ${_currentPosition!.latitude.toStringAsFixed(3)}",
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.green[700],
-                            fontWeight: FontWeight.w600,
+                        // Tampilkan status lokasi di bawah tanggal
+                        if (_isGettingLocation)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8.0),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  "Memuat Lokasi (GPS)...",
+                                  style: TextStyle(fontStyle: FontStyle.italic),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (_currentPosition != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Text(
+                              "Lokasi Absensi Siap: Lat ${_currentPosition!.latitude.toStringAsFixed(3)}",
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.green[700],
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: TextButton.icon(
+                              icon: const Icon(
+                                Icons.location_on_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Cek Ulang Lokasi'),
+                              onPressed: () async {
+                                await _determinePosition();
+                              },
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                              ),
+                            ),
                           ),
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: TextButton.icon(
-                          icon: const Icon(
-                            Icons.location_on_outlined,
-                            size: 18,
-                          ),
-                          label: const Text('Cek Ulang Lokasi'),
-                          onPressed: () async {
-                            await _determinePosition();
-                            // Tidak perlu 'if (!mounted) return;' di sini
-                          },
-                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _membersForAttendance.length,
-                  itemBuilder: (context, index) {
-                    final member = _membersForAttendance[index];
-                    return Card(
-                      child: CheckboxListTile(
-                        secondary: CircleAvatar(
-                          backgroundImage:
-                              member.photoUrl != null &&
-                                      member.photoUrl!.isNotEmpty
-                                  ? NetworkImage(member.photoUrl!)
-                                  : null,
-                          child:
-                              member.photoUrl == null ||
-                                      member.photoUrl!.isEmpty
-                                  ? Text(
-                                    member.name.isNotEmpty
-                                        ? member.name[0].toUpperCase()
-                                        : '?',
-                                  )
-                                  : null,
-                        ),
-                        title: Text(member.name),
-                        subtitle: Text('ID: ${member.id}'),
-                        value: _attendanceStatus[member.id] ?? false,
-                        onChanged: (bool? value) {
-                          setState(() {
-                            _attendanceStatus[member.id] = value ?? false;
-                          });
-                        },
-                        activeColor: Theme.of(context).primaryColor,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.save_alt_rounded),
-                  label: const Text('Simpan Absensi'),
-                  onPressed:
-                      _isGettingLocation
-                          ? null
-                          : _submitAttendance, // Disable saat sedang ambil lokasi
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-            ],
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: _membersForAttendance.length,
+                      itemBuilder: (context, index) {
+                        final member = _membersForAttendance[index];
+                        return Card(
+                          child: CheckboxListTile(
+                            secondary: CircleAvatar(
+                              backgroundImage:
+                                  member.photoUrl != null &&
+                                          member.photoUrl!.isNotEmpty
+                                      ? NetworkImage(member.photoUrl!)
+                                      : null,
+                              child:
+                                  member.photoUrl == null ||
+                                          member.photoUrl!.isEmpty
+                                      ? Text(
+                                        member.name.isNotEmpty
+                                            ? member.name[0].toUpperCase()
+                                            : '?',
+                                      )
+                                      : null,
+                            ),
+                            title: Text(member.name),
+                            subtitle: Text('ID: ${member.id}'),
+                            value: _attendanceStatus[member.id] ?? false,
+                            onChanged: (bool? value) {
+                              setState(() {
+                                _attendanceStatus[member.id] = value ?? false;
+                              });
+                            },
+                            activeColor: Theme.of(context).primaryColor,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(16.0),
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.save_alt_rounded),
+                      label: const Text('Simpan Absensi'),
+                      // Tombol dinonaktifkan hanya jika sedang ambil lokasi
+                      onPressed: _isGettingLocation ? null : _submitAttendance,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),

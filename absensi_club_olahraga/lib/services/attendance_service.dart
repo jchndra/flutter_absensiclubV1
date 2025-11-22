@@ -138,4 +138,39 @@ class AttendanceService {
 
     await prefs.setStringList(_historyKey, historyJson);
   }
+
+  /// FUNGSI BARU: Memperbarui Record Absensi
+  /// Digunakan untuk mengedit data absensi yang sudah ada, misalnya untuk menambahkan
+  /// anggota yang lupa diabsen.
+  Future<void> updateAttendanceRecord(AttendanceRecord updatedRecord) async {
+    final prefs = await SharedPreferences.getInstance();
+    final historyJson = prefs.getStringList(_historyKey) ?? [];
+
+    // Tentukan string tanggal target untuk penghapusan (hanya tanggal, mengabaikan waktu)
+    final targetDateString = updatedRecord.date.toIso8601String().substring(
+      0,
+      10,
+    );
+
+    // 1. Hapus record lama yang memiliki tanggal yang sama.
+    historyJson.removeWhere((recordString) {
+      try {
+        final recordMap = jsonDecode(recordString) as Map<String, dynamic>;
+        // Ambil bagian tanggal saja untuk perbandingan (YYYY-MM-DD)
+        final recordDateString = DateTime.parse(
+          recordMap['date'],
+        ).toIso8601String().substring(0, 10);
+        return recordDateString == targetDateString;
+      } catch (e) {
+        return false;
+      }
+    });
+
+    // 2. Tambahkan record yang diperbarui.
+    // Kita langsung menggunakan toJson dari updatedRecord yang sudah berisi semua data (ID anggota dan GPS).
+    historyJson.add(jsonEncode(updatedRecord.toJson()));
+
+    // 3. Simpan kembali ke SharedPreferences.
+    await prefs.setStringList(_historyKey, historyJson);
+  }
 }
